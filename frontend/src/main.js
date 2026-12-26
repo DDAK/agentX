@@ -1,15 +1,7 @@
-/**
- * AgentX frontend — WebSocket chat client.
- *
- * Architecture
- * ────────────
- *  SessionStore   — fetches / caches sessions from the REST API
- *  AgentSocket    — manages the WebSocket connection to /api/sessions/:id/ws
- *  UI             — renders messages, handles input, connects the two above
- */
 import { marked } from 'marked'
+import DOMPurify from 'dompurify'
+import { startDurable } from './durable.js'
 
-// ── marked config ─────────────────────────────────────────────────────────────
 marked.setOptions({ breaks: true, gfm: true })
 
 // ── constants ─────────────────────────────────────────────────────────────────
@@ -235,7 +227,7 @@ function handleAgentEvent(event) {
       }
       // Accumulate raw text, then re-render markdown.
       state.streamingBubble.dataset.raw = (state.streamingBubble.dataset.raw || '') + event.text
-      state.streamingBubble.innerHTML = marked.parse(state.streamingBubble.dataset.raw)
+      renderAnswer(state.streamingBubble, state.streamingBubble.dataset.raw)
       scrollToBottom()
       break
     }
@@ -276,14 +268,22 @@ function handleAgentEvent(event) {
 
 // ── DOM helpers ───────────────────────────────────────────────────────────────
 
-/** Append a user/agent message bubble. Returns the .msg-body element. */
-function appendMessage(role, text) {
+function renderAnswer(body, text) {
+  // Model output in a shared thread must not inject controls or fetch remote assets.
+  body.innerHTML = DOMPurify.sanitize(marked.parse(text), {
+    ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'del', 'a', 'blockquote', 'pre', 'code', 'hr',
+      'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ol', 'ul', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td'],
+    ALLOWED_ATTR: ['href', 'title'], ALLOWED_URI_REGEXP: /^https?:\/\//i,
+  })
+}
+
+function appendMessage(role, text, author) {
   const wrap = document.createElement('div')
   wrap.className = `msg ${role}`
 
   const roleEl = document.createElement('div')
   roleEl.className = `msg-role ${role}`
-  roleEl.textContent = role === 'user' ? 'You' : 'AgentX'
+  roleEl.textContent = author ?? (role === 'user' ? 'You' : 'AgentX')
 
   const body = document.createElement('div')
   body.className = 'msg-body'
@@ -292,7 +292,7 @@ function appendMessage(role, text) {
     body.textContent = text
   } else {
     body.dataset.raw = text
-    body.innerHTML   = text ? marked.parse(text) : ''
+    renderAnswer(body, text)
   }
 
   wrap.append(roleEl, body)
@@ -308,7 +308,7 @@ function appendToolEvent(kind, name, detail) {
 
   const icon = document.createElement('span')
   icon.className = 'tool-icon'
-  icon.textContent = kind === 'call' ? '⚙' : '✓'
+  icon.textContent = kind === 'call' ? '⚙' : '↳'
 
   const nameEl = document.createElement('span')
   nameEl.className = 'tool-name'
@@ -331,8 +331,13 @@ function appendSystemMsg(text) {
   scrollToBottom()
 }
 
+let scrollFrame
 function scrollToBottom() {
-  dom.messages.scrollTop = dom.messages.scrollHeight
+  if (scrollFrame) return
+  scrollFrame = requestAnimationFrame(() => {
+    dom.messages.scrollTop = dom.messages.scrollHeight
+    scrollFrame = null
+  })
 }
 
 // ── send message ──────────────────────────────────────────────────────────────
@@ -349,13 +354,13 @@ function sendMessage(text) {
 
 dom.inputForm.addEventListener('submit', (e) => {
   e.preventDefault()
-  sendMessage(dom.messageInput.value)
+  if (!dom.btnSend.disabled) send(dom.messageInput.value)
 })
 
 dom.messageInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
     e.preventDefault()
-    sendMessage(dom.messageInput.value)
+    dom.inputForm.requestSubmit()
   }
 })
 
@@ -367,7 +372,7 @@ dom.messageInput.addEventListener('input', () => {
 
 // ── new session ───────────────────────────────────────────────────────────────
 
-dom.btnNewSession.addEventListener('click', async () => {
+async function newSession() {
   const label = prompt('Session label (optional):')
   try {
     const session = await SessionStore.create(label || null)
@@ -376,7 +381,7 @@ dom.btnNewSession.addEventListener('click', async () => {
   } catch (e) {
     alert(`Failed to create session: ${e.message}`)
   }
-})
+}
 
 // ── utilities ─────────────────────────────────────────────────────────────────
 
@@ -401,10 +406,19 @@ function timeAgo(isoString) {
 
 // ── initialise ────────────────────────────────────────────────────────────────
 
+let send = sendMessage
 async function init() {
-  setStatus('disconnected')
-
+  setStatus('connecting')
+  dom.btnNewSession.disabled = true
   try {
+    const health = await fetch(`${API_BASE}/health`, { cache: 'no-store' })
+    if (!health.ok) throw new Error(`Health check failed (${health.status})`)
+    if ((await health.json()).mode === 'durable') {
+      send = startDurable(API_BASE, { dom, setStatus, appendMessage, renderAnswer, appendToolEvent, appendSystemMsg, scrollToBottom, extractText })
+      return
+    }
+    dom.btnNewSession.disabled = false
+    dom.btnNewSession.onclick = newSession
     const sessions = await SessionStore.fetchAll()
     renderSessions(sessions)
 
@@ -417,6 +431,7 @@ async function init() {
       await openSession(s.id)
     }
   } catch (e) {
+    setStatus('disconnected')
     console.error('Init failed:', e)
     appendSystemMsg(`⚠ Could not reach AgentX backend: ${e.message}`)
   }

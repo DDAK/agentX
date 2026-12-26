@@ -4,19 +4,10 @@
 /// ─────
 ///   (default / --serve)   Start the HTTP API server (WebSocket + SSE + REST)
 ///   --cli                 Interactive terminal REPL (stdin/stdout)
+///   --durable             Authenticated checkpointed run server
 ///
 /// The mode is selected via the `AGENTX_MODE` env var or the first CLI arg.
-mod agent;
-mod api;
-mod code_tool;
-mod config;
-mod errors;
-mod hooks;
-mod llm;
-mod mcp;
-mod scripting;
-mod storage;
-mod tools;
+use agentx::{errors, mcp, scripting, tools};
 
 use std::sync::Arc;
 
@@ -25,13 +16,13 @@ use tokio::sync::{broadcast, mpsc};
 use tracing::info;
 use uuid::Uuid;
 
-use crate::agent::{Agent, AgentConfig, AgentEvent};
-use crate::api::build_router;
-use crate::config::{AppConfig, StorageBackend};
-use crate::errors::Result;
-use crate::hooks::{ConfirmCommandHook, HookChain, LoggingHook, ToolAnnouncerHook};
-use crate::llm::{LiteLlmClient, LiteLlmConfig};
-use crate::storage::{FilesystemStorage, PostgresStorage, Storage};
+use agentx::agent::{Agent, AgentConfig, AgentEvent};
+use agentx::api::build_router;
+use agentx::config::{AppConfig, StorageBackend};
+use agentx::errors::Result;
+use agentx::hooks::{ConfirmCommandHook, HookChain, LoggingHook, ToolAnnouncerHook};
+use agentx::llm::{LiteLlmClient, LiteLlmConfig};
+use agentx::storage::{FilesystemStorage, PostgresStorage, Storage};
 
 #[tokio::main]
 async fn main() {
@@ -45,12 +36,18 @@ async fn main() {
         .init();
 
     let mode = std::env::args().nth(1).unwrap_or_default();
-    let cli_mode = mode == "--cli"
-        || std::env::var("AGENTX_MODE")
-            .map(|v| v == "cli")
-            .unwrap_or(false);
-
-    if let Err(e) = if cli_mode { run_cli().await } else { run_server().await } {
+    let mode = if mode.is_empty() {
+        std::env::var("AGENTX_MODE").unwrap_or_default()
+    } else {
+        mode
+    };
+    let result = match mode.as_str() {
+        "cli" | "--cli" => run_cli().await,
+        "durable" | "--durable" => agentx::durable::serve().await
+            .map_err(|e| errors::AgentError::Config(e.to_string())),
+        _ => run_server().await,
+    };
+    if let Err(e) = result {
         eprintln!("\x1b[31mFatal: {e}\x1b[0m");
         std::process::exit(1);
     }
@@ -104,7 +101,7 @@ async fn bootstrap() -> Result<Bootstrap> {
 async fn run_server() -> Result<()> {
     let (storage, llm, app_cfg, extra_tools, agent_cfg) = bootstrap().await?;
 
-    let bind = std::env::var("BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".into());
+    let bind = std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".into());
     let router = build_router(storage, llm, app_cfg, extra_tools, agent_cfg).await;
 
     info!(addr = %bind, "HTTP server listening");

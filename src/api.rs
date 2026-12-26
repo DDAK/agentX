@@ -265,15 +265,14 @@ async fn sse_handler(
     let (tx_events, _)         = broadcast::channel::<AgentEvent>(256);
     let rx_events              = tx_events.subscribe();
 
-    // Register tx_user so POST /message can reach this session.
+    // A reconnect replaces the only sender. The previous agent exits when its
+    // receiver drains, and must not remove the replacement's route.
     sse_senders().await.lock().await.insert(id, tx_user);
 
     // Spawn agent loop.
     let agent = make_agent(&state);
     tokio::spawn(async move {
         agent.run(&mut session, &mut rx_user, &tx_events).await;
-        // Deregister when done.
-        sse_senders().await.lock().await.remove(&id);
     });
 
     // BroadcastStream → SSE Event stream.

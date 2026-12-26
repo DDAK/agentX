@@ -50,6 +50,16 @@ uuid = { version = "1", features = ["v4", "serde"] }
 # Timestamps
 chrono = { version = "0.4", features = ["serde"] }
 
+# Durable runtime
+rusqlite = { version = "0.44", features = ["bundled"] }
+cron = "0.17"
+sha2 = "0.10"
+hmac = "0.12"
+tempfile = "3"
+base64 = "0.22"
+percent-encoding = "2"
+rustix = { version = "1", features = ["fs"] }
+
 # Postgres
 tokio-postgres = { version = "0.7", features = ["with-serde_json-1", "with-chrono-0_4", "with-uuid-1"] }
 deadpool-postgres = { version = "0.14" }
@@ -67,6 +77,5 @@ monty = { git = "https://github.com/pydantic/monty", package = "monty" }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["full", "test-util"] }
-tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"

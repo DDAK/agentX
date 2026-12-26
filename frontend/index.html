@@ -14,19 +14,49 @@
       <button id="btn-new-session" title="New session">＋</button>
     </header>
 
+    <div id="thread-heading" hidden>
+      <span>Threads</span>
+      <button id="refresh-threads" type="button">Refresh</button>
+    </div>
     <div id="session-list-container">
       <ul id="session-list"></ul>
+    </div>
+    <div id="account" hidden>
+      <span id="identity"></span>
+      <button type="button" id="sign-out">Sign out</button>
     </div>
   </aside>
 
   <!-- ── main chat area ──────────────────────────────────────────────────── -->
   <main id="main">
     <div id="connection-bar">
+      <button type="button" id="show-threads" aria-controls="sidebar" aria-expanded="false">Threads</button>
       <span id="conn-status" class="status-dot disconnected"></span>
       <span id="conn-label">Disconnected</span>
       <span id="session-label-display"></span>
+      <button type="button" id="details-button" aria-controls="details" aria-expanded="false" hidden>Details</button>
     </div>
 
+    <div id="new-thread" hidden>
+      <h1>Start a thread</h1>
+      <p>Set a goal, or send a message to use it as the goal.</p>
+      <label>Thread goal <input id="goal" maxlength="8192" placeholder="Optional" /></label>
+      <div class="row">
+        <label>Workspace
+          <select id="workspace-mode">
+            <option value="read_only">Read only</option>
+            <option value="workspace_write">Allow writes with approval</option>
+          </select>
+        </label>
+        <label>Visibility
+          <select id="visibility">
+            <option value="shared">Shared with team</option>
+            <option value="private">Private to me</option>
+          </select>
+        </label>
+      </div>
+      <p id="scope-note">Workspace access and visibility are fixed after the first message.</p>
+    </div>
     <div id="messages" role="log" aria-live="polite"></div>
 
     <!-- typing indicator -->
@@ -34,18 +64,35 @@
       <span class="dot"></span><span class="dot"></span><span class="dot"></span>
     </div>
 
-    <!-- tool call sidebar strip -->
-    <div id="tool-strip" hidden></div>
+    <section id="decision" hidden>
+      <h2 id="decision-title"></h2>
+      <pre id="decision-call"></pre>
+      <p id="decision-hint"></p>
+      <form id="decision-form">
+        <textarea id="observed" placeholder="Observed result" aria-label="Observed result" rows="2" hidden></textarea>
+        <div class="row">
+          <button type="submit" id="allow" class="primary">Approve</button>
+          <button type="button" id="deny">Deny</button>
+        </div>
+      </form>
+    </section>
+    <div id="notice" role="alert" hidden></div>
+    <div id="run-bar" hidden>
+      <span id="run-status" role="status"></span>
+      <label id="urgent-option" hidden><input type="checkbox" id="urgent" /> Steer active run</label>
+    </div>
 
     <form id="input-form">
       <textarea
         id="message-input"
         rows="1"
-        placeholder="Message AgentX… (Enter to send, Shift+Enter for newline)"
+        aria-label="Message AgentX"
+        placeholder="Message AgentX…"
+        title="Enter to send, Shift+Enter for newline"
         autocomplete="off"
         spellcheck="true"
       ></textarea>
-      <button type="submit" id="btn-send" disabled>
+      <button type="submit" id="btn-send" aria-label="Send" disabled>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <line x1="22" y1="2" x2="11" y2="13"/>
           <polygon points="22 2 15 22 11 13 2 9 22 2"/>
@@ -53,6 +100,48 @@
       </button>
     </form>
   </main>
+
+  <aside id="details" aria-label="Thread details" hidden>
+    <header class="sidebar-header"><h2>Thread details</h2><button type="button" id="close-details">Close</button></header>
+    <section>
+      <h3>Goal</h3><p id="current-goal"></p>
+      <p id="current-scope"></p><code id="thread-id"></code>
+      <button id="parent-link" type="button" hidden>Open parent thread</button>
+    </section>
+    <section><h3>Runs</h3><div id="runs"></div></section>
+    <section>
+      <h3>Schedules</h3>
+      <div id="schedules"></div>
+      <details id="schedule-editor">
+        <summary>Create or update schedule</summary>
+        <form id="schedule-form">
+          <label>Name<input name="name" required /></label>
+          <label>Cron (UTC)<input name="cron" required placeholder="0 9 * * MON-FRI" /></label>
+          <label>Task<textarea name="text" required rows="3"></textarea></label>
+          <button type="submit">Save schedule</button>
+        </form>
+      </details>
+      <p id="schedule-status" role="status"></p>
+    </section>
+    <section>
+      <form id="feedback-form">
+        <label>Private feedback<textarea name="text" placeholder="What should AgentX remember?" maxlength="2048" rows="2" required></textarea></label>
+        <button type="submit">Send feedback</button>
+        <p id="feedback-status" role="status"></p>
+      </form>
+    </section>
+  </aside>
+  <dialog id="login" aria-labelledby="login-title">
+    <form id="login-form">
+      <span class="logo">AgentX</span>
+      <h1 id="login-title">Connect to your workspace</h1>
+      <p>Use the bearer token your administrator configured for the durable server.</p>
+      <label>Access token<input id="token" type="password" autocomplete="off" required autofocus /></label>
+      <label class="row"><input id="remember" type="checkbox" /> Remember in this tab</label>
+      <p id="login-error" role="alert"></p>
+      <button class="primary" type="submit">Connect</button>
+    </form>
+  </dialog>
 
   <script type="module" src="/src/main.js"></script>
 </body>

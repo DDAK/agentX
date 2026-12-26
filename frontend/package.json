@@ -9,6 +9,7 @@
     "preview": "vite preview --port 3000"
   },
   "dependencies": {
+    "dompurify": "^3.3.0",
     "marked": "^13.0.0"
   },
   "devDependencies": {
