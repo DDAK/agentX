@@ -28,7 +28,7 @@ The first command-line argument overrides `AGENTX_MODE` (`durable`, `serve` or `
 
 Run these commands from the repository root on Linux. Use Rust 1.95 or newer with Cargo, a C compiler, `pkg-config` and OpenSSL development headers. SQLite builds with the binary. The web frontend needs Node.js 22 and npm. The worker does not require Node.js.
 
-The example uses a signed-in `omp` installation with access to `litellm/unified/grok-4.7`. For Ollama or an HTTP gateway, replace the first `export` with the settings in [Model routing](#model-routing). Install the [sandbox dependencies](#workspace-isolation) before asking the agent to run commands or render HTML.
+The example uses a signed-in `omp` installation with access to `litellm/grok-4.7`. For Ollama or an HTTP gateway, replace the first `export` with the settings in [Model routing](#model-routing). Install the [sandbox dependencies](#workspace-isolation) before asking the agent to run commands or render HTML.
 
 ### 1. Start the durable server
 
