@@ -77,7 +77,7 @@ All three modes use the same [chat client](src/llm.rs). Choose one route before 
 
 | Route | Configuration | Behavior |
 |---|---|---|
-| OMP | `AGENTX_GATEWAY=omp`, or leave both `AGENTX_GATEWAY` and `LITELLM_BASE_URL` unset | Starts `omp auth-gateway stdio` for each completion. Uses OMP credentials and the fixed model `litellm/unified/grok-4.7`. OMP returns the stream frames together at completion. |
+| OMP | `AGENTX_GATEWAY=omp`, or leave both `AGENTX_GATEWAY` and `LITELLM_BASE_URL` unset | Starts `omp auth-gateway stdio` for each completion. Uses OMP credentials and the fixed model `litellm/grok-4.7`. OMP returns the stream frames together at completion. |
 | Ollama | `AGENTX_GATEWAY=ollama` | Defaults to `qwen4:latest` at `http://127.0.0.1:11434/v1`. Set `AGENT_MODEL` to an installed tool-capable model and `OLLAMA_BASE_URL` to change the server. |
 | LiteLLM or another OpenAI-compatible server | Leave `AGENTX_GATEWAY` unset. Set `LITELLM_BASE_URL`, `AGENT_MODEL` and, if needed, `LITELLM_API_KEY`. | AgentX appends `/chat/completions` to the base URL. Include `/v1` if the gateway requires it. Streaming HTTP responses deliver deltas as they arrive. |
 
@@ -86,7 +86,7 @@ For example, to use an existing local LiteLLM proxy:
 ```bash
 unset AGENTX_GATEWAY
 export LITELLM_BASE_URL=http://127.0.0.1:4000/v1
-export AGENT_MODEL=unified/grok-4.7
+export AGENT_MODEL=grok-4.7
 ```
 
 Use the model name advertised by your proxy. Remove any conflicting `AGENTX_GATEWAY` entry from `.env` as well. `AGENT_MAX_TOKENS` defaults to `8192` and `AGENT_TEMPERATURE` to `0.0`. Provider credentials belong in OMP or the gateway, not in the browser.
